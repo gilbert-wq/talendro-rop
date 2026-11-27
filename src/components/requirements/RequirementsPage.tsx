@@ -51,7 +51,8 @@ export function RequirementsPage() {
   const { user, isLeadership } = useAuth()
   const { toast } = useToast()
   const [items, setItems] = useState<Requirement[]>([])
-  const [, setLoading] = useState(true)
+  const [loading, setLoading] = useState(true)
+  const [fetchError, setFetchError] = useState<string | null>(null)
   const [clients, setClients] = useState<Client[]>([])
   const [recruiters, setRecruiters] = useState<RecruiterOption[]>([])
   const [open, setOpen] = useState(false)
@@ -72,15 +73,25 @@ export function RequirementsPage() {
     // for a recruiter caller — clients_select and profiles_select are
     // leadership/admin-gated by RLS — so this single query is safe to run
     // for every role; a recruiter just naturally gets a narrower result.
-    const [{ data: reqs }, { data: cls }, { data: recs }] = await Promise.all([
-      supabase.from('requirements').select('*, clients(client_name), assignee:profiles!assigned_to(full_name)').order('created_at', { ascending: false }),
-      supabase.from('clients').select('id, client_name').eq('status', 'active'),
-      supabase.from('profiles').select('id, full_name').eq('role', 'recruiter').eq('status', 'approved'),
-    ])
-    setItems(reqs ?? [])
-    setClients(cls ?? [])
-    setRecruiters(recs ?? [])
-    setLoading(false)
+    setFetchError(null)
+    try {
+      const [reqResult, clientResult, recruiterResult] = await Promise.all([
+        supabase.from('requirements').select('*, clients(client_name), assignee:profiles!assigned_to(full_name)').order('created_at', { ascending: false }).limit(2000),
+        supabase.from('clients').select('id, client_name').eq('status', 'active').order('client_name'),
+        supabase.from('profiles').select('id, full_name').eq('role', 'recruiter').eq('status', 'approved').order('full_name'),
+      ])
+      const failed = [reqResult.error, clientResult.error, recruiterResult.error].find(Boolean)
+      if (failed) throw failed
+      setItems(reqResult.data ?? [])
+      setClients(clientResult.data ?? [])
+      setRecruiters(recruiterResult.data ?? [])
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unable to load requirements from Supabase.'
+      setFetchError(message)
+      toast({ title: 'Could not load requirements', description: message, variant: 'destructive' })
+    } finally {
+      setLoading(false)
+    }
   }
 
   const openCreate = () => {
@@ -119,7 +130,8 @@ export function RequirementsPage() {
         const { error } = await supabase.storage.from('jd-files').upload(path, jdFile, { upsert: true })
         // Bucket is private — store the storage path; a fresh signed URL is
         // generated on demand whenever the JD is opened (see openSignedFile).
-        if (!error) jd_url = path
+        if (error) throw error
+        jd_url = path
       }
 
       const payload = {
@@ -142,7 +154,8 @@ export function RequirementsPage() {
       }
 
       if (editing) {
-        await supabase.from('requirements').update(payload).eq('id', editing.id)
+        const { error } = await supabase.from('requirements').update(payload).eq('id', editing.id).select('id').single()
+        if (error) throw error
         await logActivity({ module: 'Requirements', action: 'Updated requirement', details: form.requirement_title, recordId: editing.id, activityType: 'requirement_updated' })
         if (form.assigned_to && form.assigned_to !== (editing.assigned_to ?? '')) {
           const recruiterName = recruiters.find(r => r.id === form.assigned_to)?.full_name ?? 'recruiter'
@@ -150,12 +163,17 @@ export function RequirementsPage() {
         }
         toast({ title: 'Requirement updated', variant: 'success' })
       } else {
-        await supabase.from('requirements').insert({ ...payload, created_by: user!.id })
+        if (!user?.id) throw new Error('Your login session is missing. Please sign in again.')
+        const { error } = await supabase.from('requirements').insert({ ...payload, created_by: user.id }).select('id').single()
+        if (error) throw error
         await logActivity({ module: 'Requirements', action: 'Created requirement', details: form.requirement_title })
         toast({ title: 'Requirement created', variant: 'success' })
       }
       setOpen(false)
-      fetchAll()
+      await fetchAll()
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'The requirement could not be saved.'
+      toast({ title: 'Save failed', description: message, variant: 'destructive' })
     } finally {
       setSaving(false)
     }
@@ -163,10 +181,14 @@ export function RequirementsPage() {
 
   const handleDelete = async (r: Requirement) => {
     if (!confirm(`Delete requirement "${r.requirement_title}"?`)) return
-    await supabase.from('requirements').delete().eq('id', r.id)
+    const { error } = await supabase.from('requirements').delete().eq('id', r.id)
+    if (error) {
+      toast({ title: 'Delete failed', description: error.message, variant: 'destructive' })
+      return
+    }
     await logActivity({ module: 'Requirements', action: 'Deleted requirement', details: r.requirement_title })
     toast({ title: 'Requirement deleted', variant: 'success' })
-    fetchAll()
+    await fetchAll()
   }
 
   const filtered = filterStatus === 'all' ? items : items.filter(r => r.status === filterStatus)
@@ -344,7 +366,14 @@ export function RequirementsPage() {
         </div>
       </div>
 
-      <DataTable data={filtered} columns={columns} searchPlaceholder="Search requirements…" />
+      {fetchError && (
+        <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
+          <p className="font-semibold">Requirements could not be loaded</p>
+          <p className="mt-1 break-words">{fetchError}</p>
+          <Button className="mt-2" size="sm" variant="outline" onClick={fetchAll}>Retry</Button>
+        </div>
+      )}
+      {loading ? <div className="py-10 text-center text-sm text-muted-foreground">Loading requirements…</div> : <DataTable data={filtered} columns={columns} searchPlaceholder="Search requirements…" />}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">

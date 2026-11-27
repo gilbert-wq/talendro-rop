@@ -8,6 +8,12 @@ A production-ready enterprise Recruitment Operations Platform built with React, 
 
 ## Quick Start
 
+### Existing live Supabase project (preserve existing data)
+
+If you are updating an existing Talendro ROP deployment, **do not rerun migration 001**. Back up your database, then run the root-level `SUPABASE_REPAIR_EXISTING_DATABASE.sql` once in Supabase SQL Editor. Follow `DEPLOYMENT_INSTRUCTIONS.txt` for GitHub and hosting steps.
+
+For a brand-new Supabase project only, use the full migrations below in numeric order.
+
 ### 1. Clone / Download the project
 
 ```bash

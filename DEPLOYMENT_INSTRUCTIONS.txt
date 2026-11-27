@@ -1,0 +1,41 @@
+TALENDRO ROP — DEPLOYMENT
+
+IMPORTANT: This package is intended to replace the application source in your EXISTING GitHub repository while keeping your existing Supabase project.
+
+1. BACK UP FIRST
+   - In Supabase, create a database backup/export before changing anything.
+   - Do not delete your Supabase project or storage buckets.
+   - Do not run supabase/migrations/001_complete_schema.sql on a live database that already contains data.
+
+2. RUN THE REPAIR SQL
+   - Open Supabase Dashboard > SQL Editor.
+   - Open SUPABASE_REPAIR_EXISTING_DATABASE.sql from this package.
+   - Copy its complete contents into SQL Editor and run it once.
+   - It is additive/idempotent and does not delete application rows or stored JD files.
+   - It assumes the existing Talendro base schema (including profiles, requirements, is_approved_user()) already exists.
+
+3. UPDATE GITHUB
+   - Extract the ZIP.
+   - Copy the CONTENTS of the talendro-rop-main folder into the root of your existing GitHub repository.
+   - Keep the .env.example file. Do NOT commit your real .env or any secret key.
+   - Commit and push the changes.
+
+4. CHECK HOSTING ENVIRONMENT VARIABLES
+   Configure these in Netlify/Vercel project settings:
+   VITE_SUPABASE_URL = your existing Supabase Project URL
+   VITE_SUPABASE_ANON_KEY = your Supabase anon/public key
+   Then trigger a fresh deployment.
+
+5. VALIDATE
+   - Sign in as an approved Admin/Leadership user.
+   - Create a test requirement without a JD; refresh and confirm it remains.
+   - Edit the requirement; confirm the change remains after refresh.
+   - Upload a PDF/DOCX JD; open it from the requirement row.
+   - Confirm dashboard values load and refresh. Dashboard refreshes on Realtime events and every 30 seconds as a fallback.
+   - Delete only the test requirement after validating.
+
+NOTES / LIMITATIONS
+- This source package does not contain your Supabase URL, anon key, user credentials, or production database contents.
+- The repair SQL cannot be executed against your account from this package; you must run it in your Supabase SQL Editor.
+- If your live database is missing the base tables or helper function is_approved_user(), stop and do not run the repair patch. The database needs a schema-specific recovery first.
+- A production build could not be completed in this environment because dependency installation did not finish. Run `npm ci` and `npm run build` in your local project or CI after setting environment variables.

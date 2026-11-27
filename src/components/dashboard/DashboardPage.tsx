@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
-import { Users, FileText, Send, Calendar, Gift, UserCheck, Building2, TrendingUp } from 'lucide-react'
+import { Users, FileText, Send, Calendar, Gift, UserCheck, Building2, TrendingUp, RefreshCw } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/components'
@@ -35,58 +35,71 @@ export function DashboardPage() {
   const [submissionsByMonth, setSubmissionsByMonth] = useState<any[]>([])
   const [statusData, setStatusData] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    fetchAll()
-  }, [])
+  const [dashboardError, setDashboardError] = useState<string | null>(null)
 
   const fetchAll = async () => {
     setLoading(true)
+    setDashboardError(null)
     try {
-      const [reqs, candidates, submissions, interviews, offers, joinings, recruiters, clients] = await Promise.all([
-        supabase.from('requirements').select('status'),
+      const [reqs, openReqs, closedReqs, candidates, submissions, interviews, offers, joinings, recruiters, clients] = await Promise.all([
+        supabase.from('requirements').select('id', { count: 'exact', head: true }),
+        supabase.from('requirements').select('id', { count: 'exact', head: true }).eq('status', 'open'),
+        supabase.from('requirements').select('id', { count: 'exact', head: true }).eq('status', 'closed'),
         supabase.from('candidates').select('id', { count: 'exact', head: true }),
-        supabase.from('submissions').select('status, created_at'),
+        supabase.from('submissions').select('status, created_at').order('created_at', { ascending: true }).limit(10000),
         supabase.from('interviews').select('id', { count: 'exact', head: true }),
-        supabase.from('offers').select('status'),
-        supabase.from('offers').select('status').eq('status', 'joined'),
+        supabase.from('offers').select('id', { count: 'exact', head: true }),
+        supabase.from('offers').select('id', { count: 'exact', head: true }).eq('status', 'joined'),
         supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'recruiter').eq('status', 'approved'),
         supabase.from('clients').select('id', { count: 'exact', head: true }),
       ])
+      const failed = [reqs, openReqs, closedReqs, candidates, submissions, interviews, offers, joinings, recruiters, clients].find(result => result.error)
+      if (failed?.error) throw failed.error
 
-      const reqData = reqs.data ?? []
       setStats({
-        requirements: reqData.length,
-        openRequirements: reqData.filter(r => r.status === 'open').length,
-        closedRequirements: reqData.filter(r => r.status === 'closed').length,
+        requirements: reqs.count ?? 0,
+        openRequirements: openReqs.count ?? 0,
+        closedRequirements: closedReqs.count ?? 0,
         recruiters: recruiters.count ?? 0,
         candidates: candidates.count ?? 0,
-        submissions: (submissions.data ?? []).length,
+        submissions: submissions.data?.length ?? 0,
         interviews: interviews.count ?? 0,
-        offers: (offers.data ?? []).length,
-        joinings: (joinings.data ?? []).length,
+        offers: offers.count ?? 0,
+        joinings: joinings.count ?? 0,
         clients: clients.count ?? 0,
       })
 
-      // Submissions by month
       const subsData = submissions.data ?? []
       const monthMap: Record<string, number> = {}
-      subsData.forEach((s: any) => {
+      subsData.forEach((s) => {
         const month = new Date(s.created_at).toLocaleDateString('en-US', { month: 'short', year: '2-digit' })
         monthMap[month] = (monthMap[month] ?? 0) + 1
       })
       setSubmissionsByMonth(Object.entries(monthMap).slice(-6).map(([month, count]) => ({ month, count })))
-
-      // Status distribution
       const statusMap: Record<string, number> = {}
-      subsData.forEach((s: any) => {
-        statusMap[s.status] = (statusMap[s.status] ?? 0) + 1
-      })
+      subsData.forEach((s) => { statusMap[s.status] = (statusMap[s.status] ?? 0) + 1 })
       setStatusData(Object.entries(statusMap).map(([name, value]) => ({ name, value })))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Dashboard data could not be fetched from Supabase.'
+      setDashboardError(message)
     } finally {
       setLoading(false)
     }
   }
+
+  useEffect(() => {
+    void fetchAll()
+    // Realtime updates are supplemented by polling so the dashboard still
+    // refreshes if Realtime has not yet been enabled for a table.
+    const channel = supabase.channel('dashboard-live-data')
+      .on('postgres_changes', { event: '*', schema: 'public' }, () => { void fetchAll() })
+      .subscribe()
+    const refreshTimer = window.setInterval(() => { void fetchAll() }, 30000)
+    return () => {
+      window.clearInterval(refreshTimer)
+      void supabase.removeChannel(channel)
+    }
+  }, [])
 
   const adminCards = [
     { label: 'Total Requirements', value: stats.requirements, icon: FileText, color: 'text-blue-600', bg: 'bg-blue-50 dark:bg-blue-950' },
@@ -117,10 +130,16 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-semibold">Welcome back, {profile?.full_name?.split(' ')[0]} 👋</h2>
-        <p className="text-sm text-muted-foreground mt-0.5">Here's what's happening in your recruitment pipeline</p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-semibold">Welcome back, {profile?.full_name?.split(' ')[0]} 👋</h2>
+          <p className="text-sm text-muted-foreground mt-0.5">Here's what's happening in your recruitment pipeline</p>
+        </div>
+        <button type="button" onClick={() => void fetchAll()} disabled={loading} className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm disabled:opacity-50">
+          <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} /> Refresh
+        </button>
       </div>
+      {dashboardError && <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm"><p className="font-semibold">Dashboard data could not be loaded</p><p className="mt-1 break-words">{dashboardError}</p><button type="button" onClick={() => void fetchAll()} className="mt-2 underline">Retry</button></div>}
 
       {/* Stat Cards */}
       <div className={cn("grid gap-4", isAdmin ? "grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" : "grid-cols-2 md:grid-cols-3 xl:grid-cols-6")}>
