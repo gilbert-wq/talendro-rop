@@ -21,6 +21,7 @@ interface Vendor {
   mobile: string | null
   location: string | null
   gst_number: string | null
+  pan_number: string | null
   status: 'active' | 'inactive'
   notes: string | null
   created_at: string
@@ -28,7 +29,7 @@ interface Vendor {
 
 const emptyForm = {
   vendor_name: '', contact_person: '', email: '', mobile: '',
-  location: '', gst_number: '', status: 'active' as 'active' | 'inactive', notes: '',
+  location: '', gst_number: '', pan_number: '', status: 'active' as 'active' | 'inactive', notes: '',
 }
 
 export function VendorsPage() {
@@ -45,15 +46,20 @@ export function VendorsPage() {
 
   const fetchVendors = async () => {
     setLoading(true)
-    const { data } = await supabase.from('vendors').select('*').order('created_at', { ascending: false })
-    setVendors(data ?? [])
+    const { data, error } = await supabase.from('vendors').select('*').order('created_at', { ascending: false })
+    if (error) {
+      toast({ title: 'Could not load vendors', description: error.message, variant: 'destructive' })
+      setVendors([])
+    } else {
+      setVendors(data ?? [])
+    }
     setLoading(false)
   }
 
   const openCreate = () => { setEditing(null); setForm(emptyForm); setOpen(true) }
   const openEdit = (v: Vendor) => {
     setEditing(v)
-    setForm({ vendor_name: v.vendor_name, contact_person: v.contact_person ?? '', email: v.email ?? '', mobile: v.mobile ?? '', location: v.location ?? '', gst_number: v.gst_number ?? '', status: v.status, notes: v.notes ?? '' })
+    setForm({ vendor_name: v.vendor_name, contact_person: v.contact_person ?? '', email: v.email ?? '', mobile: v.mobile ?? '', location: v.location ?? '', gst_number: v.gst_number ?? '', pan_number: v.pan_number ?? '', status: v.status, notes: v.notes ?? '' })
     setOpen(true)
   }
 
@@ -62,16 +68,20 @@ export function VendorsPage() {
     setSaving(true)
     try {
       if (editing) {
-        await supabase.from('vendors').update({ ...form }).eq('id', editing.id)
+        const { error } = await supabase.from('vendors').update({ ...form }).eq('id', editing.id)
+        if (error) throw error
         await logActivity({ module: 'Vendors', action: 'Updated vendor', details: form.vendor_name, recordId: editing.id })
         toast({ title: 'Vendor updated', variant: 'success' })
       } else {
-        await supabase.from('vendors').insert({ ...form, created_by: user!.id })
+        const { error } = await supabase.from('vendors').insert({ ...form, created_by: user!.id })
+        if (error) throw error
         await logActivity({ module: 'Vendors', action: 'Created vendor', details: form.vendor_name })
         toast({ title: 'Vendor created', variant: 'success' })
       }
       setOpen(false)
       fetchVendors()
+    } catch (error: any) {
+      toast({ title: 'Could not save vendor', description: error?.message || 'Unknown database error', variant: 'destructive' })
     } finally {
       setSaving(false)
     }
@@ -99,6 +109,7 @@ export function VendorsPage() {
     { accessorKey: 'email', header: 'Email', cell: ({ row }) => row.original.email ?? '—' },
     { accessorKey: 'mobile', header: 'Mobile', cell: ({ row }) => row.original.mobile ?? '—' },
     { accessorKey: 'location', header: 'Location', cell: ({ row }) => row.original.location ?? '—' },
+    { accessorKey: 'pan_number', header: 'PAN', cell: ({ row }) => row.original.pan_number ? `${row.original.pan_number.slice(0,2)}******${row.original.pan_number.slice(-2)}` : '—' },
     { accessorKey: 'gst_number', header: 'GST', cell: ({ row }) => row.original.gst_number ? <span className="mono text-xs">{row.original.gst_number}</span> : '—' },
     {
       accessorKey: 'status', header: 'Status',
@@ -168,6 +179,10 @@ export function VendorsPage() {
             <div className="space-y-1.5">
               <Label>Email</Label>
               <Input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>PAN Number</Label>
+              <Input value={form.pan_number} onChange={e => setForm(f => ({ ...f, pan_number: e.target.value.toUpperCase().replace(/\s/g, '') }))} maxLength={10} placeholder="ABCDE1234F" className="mono" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">

@@ -15,11 +15,8 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   },
 })
 
-// NOTE: this Database type documents the 16-table schema (it was
-// previously missing 6 tables — candidate_documents, candidate_notes,
-// candidate_stage_history, teams, team_members, targets — now added; the
-// `vendors` table has since been removed entirely — Talendro is an RPO
-// platform, not a vendor marketplace).
+// NOTE: this Database type documents the core schema. The vendor registry
+// is restored by migration 010 as an optional leadership-managed module.
 // It is intentionally NOT passed as createClient<Database>(...) yet: doing
 // so requires updating every relationship-select string across
 // src/lib/services.ts (e.g. `*, candidates(*), requirements(fg_id)`) to

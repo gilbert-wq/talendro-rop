@@ -1,7 +1,7 @@
 import React from 'react'
 import { NavLink } from 'react-router-dom'
 import {
-  LayoutDashboard, Users, Building2, FileText,
+  LayoutDashboard, Users, Building2, FileText, Contact, Store,
   Send, Gift, BarChart3, Activity,
   Bell, Upload, Settings, ChevronLeft, ChevronRight, LogOut,
   Shield, Target, UsersRound, UserCircle, Briefcase
@@ -29,7 +29,9 @@ function useNavItems() {
     { label: 'Dashboard', icon: LayoutDashboard, href: '/dashboard' },
     { label: 'My Profile', icon: UserCircle, href: '/profile' },
     { label: 'Clients', icon: Building2, href: '/clients', leadershipOnly: true },
+    { label: 'Vendors', icon: Store, href: '/vendors', leadershipOnly: true },
     { label: 'Requirements', icon: FileText, href: '/requirements' },
+    { label: 'Candidate Bank', icon: Contact, href: '/candidate-bank' },
     { label: 'Recruiters', icon: Briefcase, href: '/recruiters', leadershipOnly: true },
     { label: 'Submissions', icon: Send, href: '/submissions' },
     { label: 'Offers & Joinings', icon: Gift, href: '/offers' },

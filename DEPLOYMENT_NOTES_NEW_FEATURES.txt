@@ -1,0 +1,38 @@
+TALENDRO ROP - REVIEWED FEATURE UPDATE (NOT YET PRODUCTION-CERTIFIED)
+
+Included in this package
+- Central Candidate Bank read/search page with availability indicator.
+- Database trigger preventing a candidate from entering more than one active interview/offer process.
+- Candidate duplicate checks for normalized mobile, email and PAN.
+- Vendor duplicate checks for normalized mobile, email, PAN and GSTIN.
+- Leadership/Admin-only Vendor page and database policies; Admin-only vendor deletion.
+- Vendor load/save errors are surfaced in the UI.
+- Candidate Bank availability includes Joined as reserved, matching the SQL lock statuses.
+
+IMPORTANT: DO NOT DEPLOY DIRECTLY TO PRODUCTION YET
+This package has been statically reviewed and corrected, but a complete TypeScript/Vite build and a real Supabase migration test could not be completed in this environment. No connection to your Supabase project was available.
+
+Known limitations that must be accepted or addressed before production
+1. Candidate Bank is currently a read/search view. Candidate creation/editing and bulk import remain in the existing Candidates/Bulk Upload workflows; this page does not add those workflows.
+2. Candidate Bank fetches at most 1,000 candidate rows and filters them in the browser. It is not paginated and is not suitable as-is for a very large database.
+3. Existing candidates RLS policies allow every approved user to read/insert/update/delete all candidate records. This update does NOT change that existing shared-workspace policy. Recruiter-only candidate scoping is NOT implemented.
+4. Existing candidate PII/PAN visibility is governed by the old broad policies and existing screens/exports. This migration does not encrypt PAN or create field-level access controls. Do not treat PAN as protected by this package.
+5. Database duplicate checks block future duplicates but do not merge or clean existing duplicate records. A duplicate found by the trigger blocks the write and returns a database error. There is no Admin override workflow or UI warning/merge workflow.
+6. The active engagement lock includes shortlisted, interview_scheduled, l1_cleared, l2_cleared, final_round, offered and joined. Sourced/submitted do not lock. Rejected releases. There is no distinct Selected status in the current schema.
+7. Migration 009 intentionally dropped vendors and submissions.vendor_id. Migration 010 restores a standalone vendors registry but does not restore the vendor_id relationship; the current application uses free-text partner_name in submissions.
+8. This update does not change existing financial/client/recruiter RBAC beyond the Vendor module. Existing route guards and database policies remain as they were.
+
+Safe validation sequence
+1. Make a full Supabase backup and preserve the currently deployed Git commit/ZIP.
+2. Create a separate staging deployment and a staging Supabase project/branch cloned from production schema and representative test data.
+3. Apply only supabase/migrations/010_candidate_bank_and_exclusive_engagement.sql to staging.
+4. Verify SQL completes without errors; verify candidate and vendor duplicate attempts; test concurrent candidate mapping; test rejection/release and joined reservation.
+5. Test Admin, Leadership and Recruiter accounts, including direct Supabase API access (not only hidden navigation).
+6. Run npm ci and npm run build in a clean environment. Resolve all errors before deployment.
+7. Only after passing staging tests, plan a production deployment with rollback steps.
+
+Environment variables expected by the existing app remain:
+- VITE_SUPABASE_URL
+- VITE_SUPABASE_ANON_KEY
+
+This is a reviewed candidate package, not a guarantee of production safety. Do not run the migration on production until staging validation succeeds.

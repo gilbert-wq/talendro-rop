@@ -16,6 +16,8 @@ import { PendingApproval } from './components/auth/PendingApproval'
 import { DashboardPage } from './components/dashboard/DashboardPage'
 import { RecruiterDashboardPage } from './components/dashboard/RecruiterDashboardPage'
 import { ClientsPage } from './components/clients/ClientsPage'
+import { CandidateBankPage } from './components/candidates/CandidateBankPage'
+import { VendorsPage } from './components/vendors/VendorsPage'
 import { RequirementsPage } from './components/requirements/RequirementsPage'
 import { MyProfilePage } from './components/profile/MyProfilePage'
 import { RecruitersOverviewPage } from './components/users/RecruitersOverviewPage'
@@ -106,6 +108,8 @@ function AppRoutes() {
       <Route path="/" element={<RequireAuth><AppLayout /></RequireAuth>}>
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="dashboard" element={<ErrorBoundary><RoleDashboard /></ErrorBoundary>} />
+        <Route path="candidate-bank" element={<ErrorBoundary><CandidateBankPage /></ErrorBoundary>} />
+        <Route path="vendors" element={<RequireLeadership><ErrorBoundary><VendorsPage /></ErrorBoundary></RequireLeadership>} />
         <Route path="clients" element={<RequireLeadership><ErrorBoundary><ClientsPage /></ErrorBoundary></RequireLeadership>} />
         <Route path="requirements" element={<ErrorBoundary><RequirementsPage /></ErrorBoundary>} />
         <Route path="profile" element={<ErrorBoundary><MyProfilePage /></ErrorBoundary>} />
