@@ -1,33 +1,7 @@
--- Talendro ROP: central candidate bank, candidate exclusivity and vendor registry.
+-- Talendro ROP: central candidate bank, candidate duplicate protection and candidate exclusivity.
 -- Safe to apply to an existing database: no existing candidate/submission rows are deleted.
+-- Vendor management is intentionally hidden and is not created or modified by this migration.
 -- Review the deployment notes before applying this migration.
-
--- Restore the vendor registry (migration 009 may have removed it).
-CREATE TABLE IF NOT EXISTS public.vendors (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  vendor_name text NOT NULL,
-  contact_person text,
-  email text,
-  mobile text,
-  pan_number text,
-  gst_number text,
-  location text,
-  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','inactive')),
-  notes text,
-  created_by uuid NOT NULL REFERENCES public.profiles(id),
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
-);
-ALTER TABLE public.vendors ADD COLUMN IF NOT EXISTS pan_number text;
-ALTER TABLE public.vendors ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS vendors_select ON public.vendors;
-CREATE POLICY vendors_select ON public.vendors FOR SELECT USING (public.is_leadership());
-DROP POLICY IF EXISTS vendors_insert ON public.vendors;
-CREATE POLICY vendors_insert ON public.vendors FOR INSERT WITH CHECK (public.is_leadership());
-DROP POLICY IF EXISTS vendors_update ON public.vendors;
-CREATE POLICY vendors_update ON public.vendors FOR UPDATE USING (public.is_leadership()) WITH CHECK (public.is_leadership());
-DROP POLICY IF EXISTS vendors_delete ON public.vendors;
-CREATE POLICY vendors_delete ON public.vendors FOR DELETE USING (public.is_admin());
 
 -- Normalization helpers for duplicate detection. PAN is compared case-insensitively;
 -- mobile comparison ignores spaces, punctuation and an optional India country prefix.
@@ -73,37 +47,6 @@ DROP TRIGGER IF EXISTS rop_candidate_duplicate_guard ON public.candidates;
 CREATE TRIGGER rop_candidate_duplicate_guard BEFORE INSERT OR UPDATE OF mobile_number,email_address,pan_number
 ON public.candidates FOR EACH ROW EXECUTE FUNCTION public.rop_guard_candidate_duplicates();
 
--- Vendor duplicate guard on mobile, email, PAN and GSTIN.
-CREATE OR REPLACE FUNCTION public.rop_guard_vendor_duplicates()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE
-  lock_key text;
-  lock_keys text[];
-BEGIN
-  SELECT array_agg(k ORDER BY k) INTO lock_keys
-  FROM unnest(ARRAY[
-    'vendor-mobile:' || public.rop_normalize_mobile(NEW.mobile),
-    'vendor-email:' || public.rop_normalize_email(NEW.email),
-    'vendor-pan:' || public.rop_normalize_pan(NEW.pan_number),
-    'vendor-gstin:' || upper(regexp_replace(coalesce(NEW.gst_number,''),'\s','','g'))
-  ]) AS keys(k) WHERE k NOT LIKE '%:';
-  FOREACH lock_key IN ARRAY coalesce(lock_keys, ARRAY[]::text[]) LOOP
-    PERFORM pg_advisory_xact_lock(hashtextextended(lock_key, 91733));
-  END LOOP;
-
-  IF EXISTS (SELECT 1 FROM public.vendors v WHERE v.id <> coalesce(NEW.id,'00000000-0000-0000-0000-000000000000'::uuid)
-    AND ((public.rop_normalize_mobile(v.mobile) <> '' AND public.rop_normalize_mobile(v.mobile)=public.rop_normalize_mobile(NEW.mobile))
-      OR (public.rop_normalize_email(v.email) <> '' AND public.rop_normalize_email(v.email)=public.rop_normalize_email(NEW.email))
-      OR (public.rop_normalize_pan(v.pan_number) <> '' AND public.rop_normalize_pan(v.pan_number)=public.rop_normalize_pan(NEW.pan_number))
-      OR (upper(regexp_replace(coalesce(v.gst_number,''),'\s','','g')) <> '' AND upper(regexp_replace(coalesce(v.gst_number,''),'\s','','g'))=upper(regexp_replace(coalesce(NEW.gst_number,''),'\s','','g'))))) THEN
-    RAISE EXCEPTION 'Possible duplicate vendor: mobile, email, PAN or GSTIN already exists.' USING ERRCODE='23505';
-  END IF;
-  RETURN NEW;
-END; $$;
-DROP TRIGGER IF EXISTS rop_vendor_duplicate_guard ON public.vendors;
-CREATE TRIGGER rop_vendor_duplicate_guard BEFORE INSERT OR UPDATE OF mobile,email,pan_number,gst_number
-ON public.vendors FOR EACH ROW EXECUTE FUNCTION public.rop_guard_vendor_duplicates();
-
 -- A candidate may have only one active client interview/offer process at a time.
 -- Sourced/submitted are pre-interview pipeline stages and do not lock the candidate.
 -- Rejected releases the candidate; offered/joined remain reserved until explicitly closed.
@@ -130,5 +73,4 @@ ON public.submissions FOR EACH ROW EXECUTE FUNCTION public.rop_guard_candidate_e
 CREATE INDEX IF NOT EXISTS idx_submissions_candidate_status ON public.submissions(candidate_id,status);
 CREATE INDEX IF NOT EXISTS idx_candidates_name_search ON public.candidates USING gin (to_tsvector('simple',coalesce(candidate_name,'')));
 
-COMMENT ON TABLE public.vendors IS 'Talendro ROP vendor registry; restored by migration 010 if migration 009 removed it.';
 COMMENT ON FUNCTION public.rop_guard_candidate_engagement() IS 'Enforces one active interview/offer engagement per candidate; rejected records release the candidate.';
