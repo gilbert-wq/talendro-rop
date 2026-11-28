@@ -1,0 +1,17 @@
+Candidate Bank Profile & Resume Viewer Update
+
+What changed:
+- Candidate names in the Central Candidate Bank are clickable.
+- Clicking a name opens the full candidate profile using the existing candidates table.
+- Profile displays contact, location, experience, employer, qualification, CTC, notice period, skills, tags and notes where present.
+- Displays active engagement mappings with role/requirement title, FG ID, client, submission status/date and submitting recruiter where permitted by existing RLS.
+- Displays the primary resume from candidates.resume_url and documents from candidate_documents.
+- View and download actions use short-lived signed URLs from the existing private Supabase buckets (resumes and candidate-documents).
+- The in-page viewer uses the browser's native preview support; PDFs and images generally preview, while other formats may download or open externally depending on the browser.
+
+No database schema change is required for this UI enhancement. Existing resume_url values are treated as storage paths in the private 'resumes' bucket, consistent with the existing storage service convention. candidate_documents.file_url values are treated as paths in the private 'candidate-documents' bucket, with compatibility for stored full URLs.
+
+Important:
+- The UI can only show/download files if the stored path points to an existing object and the signed-URL storage policies allow the signed-in user.
+- This update was not production-build verified because npm dependency installation timed out in the execution environment.
+- Test in a staging deployment before production.

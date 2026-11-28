@@ -4,9 +4,7 @@ Included in this package
 - Central Candidate Bank read/search page with availability indicator.
 - Database trigger preventing a candidate from entering more than one active interview/offer process.
 - Candidate duplicate checks for normalized mobile, email and PAN.
-- Vendor duplicate checks for normalized mobile, email, PAN and GSTIN.
-- Leadership/Admin-only Vendor page and database policies; Admin-only vendor deletion.
-- Vendor load/save errors are surfaced in the UI.
+- Vendor module is hidden from navigation and its application route is disabled. Vendor data/table is not deleted.
 - Candidate Bank availability includes Joined as reserved, matching the SQL lock statuses.
 
 IMPORTANT: DO NOT DEPLOY DIRECTLY TO PRODUCTION YET
@@ -19,14 +17,14 @@ Known limitations that must be accepted or addressed before production
 4. Existing candidate PII/PAN visibility is governed by the old broad policies and existing screens/exports. This migration does not encrypt PAN or create field-level access controls. Do not treat PAN as protected by this package.
 5. Database duplicate checks block future duplicates but do not merge or clean existing duplicate records. A duplicate found by the trigger blocks the write and returns a database error. There is no Admin override workflow or UI warning/merge workflow.
 6. The active engagement lock includes shortlisted, interview_scheduled, l1_cleared, l2_cleared, final_round, offered and joined. Sourced/submitted do not lock. Rejected releases. There is no distinct Selected status in the current schema.
-7. Migration 009 intentionally dropped vendors and submissions.vendor_id. Migration 010 restores a standalone vendors registry but does not restore the vendor_id relationship; the current application uses free-text partner_name in submissions.
+7. Migration 009 removed the vendor registry. Migration 010 does not recreate or modify vendor tables. Vendor management remains out of scope and hidden in the application.
 8. This update does not change existing financial/client/recruiter RBAC beyond the Vendor module. Existing route guards and database policies remain as they were.
 
 Safe validation sequence
 1. Make a full Supabase backup and preserve the currently deployed Git commit/ZIP.
 2. Create a separate staging deployment and a staging Supabase project/branch cloned from production schema and representative test data.
 3. Apply only supabase/migrations/010_candidate_bank_and_exclusive_engagement.sql to staging.
-4. Verify SQL completes without errors; verify candidate and vendor duplicate attempts; test concurrent candidate mapping; test rejection/release and joined reservation.
+4. Verify SQL completes without errors; verify candidate duplicate attempts; test concurrent candidate mapping; test rejection/release and joined reservation.
 5. Test Admin, Leadership and Recruiter accounts, including direct Supabase API access (not only hidden navigation).
 6. Run npm ci and npm run build in a clean environment. Resolve all errors before deployment.
 7. Only after passing staging tests, plan a production deployment with rollback steps.

@@ -13,17 +13,24 @@ import { CandidateDetailDialog } from './CandidateDetailDialog'
 
 export const STAGES = [
   { id: 'sourced', label: 'Sourced', color: 'bg-gray-100 dark:bg-gray-800/50' },
-  { id: 'submitted', label: 'Submitted', color: 'bg-blue-50 dark:bg-blue-950/30' },
+  { id: 'screened', label: 'Screened', color: 'bg-blue-50 dark:bg-blue-950/30' },
+  { id: 'submitted', label: 'Submitted', color: 'bg-sky-50 dark:bg-sky-950/30' },
   { id: 'shortlisted', label: 'Shortlisted', color: 'bg-indigo-50 dark:bg-indigo-950/30' },
-  { id: 'interview_scheduled', label: 'Interview', color: 'bg-yellow-50 dark:bg-yellow-950/30' },
+  { id: 'l1', label: 'Interview · L1', color: 'bg-yellow-50 dark:bg-yellow-950/30' },
+  { id: 'l2', label: 'Interview · L2', color: 'bg-amber-50 dark:bg-amber-950/30' },
+  { id: 'hr', label: 'Interview · HR', color: 'bg-orange-50 dark:bg-orange-950/30' },
+  { id: 'final', label: 'Interview · Final', color: 'bg-violet-50 dark:bg-violet-950/30' },
+  { id: 'selected_not_offered', label: 'Selected · Not Offered', color: 'bg-fuchsia-50 dark:bg-fuchsia-950/30' },
   { id: 'offered', label: 'Offered', color: 'bg-green-50 dark:bg-green-950/30' },
   { id: 'joined', label: 'Joined', color: 'bg-emerald-50 dark:bg-emerald-950/30' },
+  { id: 'hold', label: 'Hold', color: 'bg-amber-50 dark:bg-amber-950/30' },
   { id: 'rejected', label: 'Rejected', color: 'bg-red-50 dark:bg-red-950/30' },
 ]
 
 const STAGE_DOT: Record<string, string> = {
-  sourced: 'bg-gray-400', submitted: 'bg-blue-500', shortlisted: 'bg-indigo-500',
-  interview_scheduled: 'bg-yellow-500', offered: 'bg-green-500', joined: 'bg-emerald-500', rejected: 'bg-red-500',
+  sourced: 'bg-gray-400', screened: 'bg-blue-400', submitted: 'bg-sky-500', shortlisted: 'bg-indigo-500',
+  interview_scheduled: 'bg-yellow-500', l1: 'bg-yellow-500', l2: 'bg-amber-500', hr: 'bg-orange-500', final: 'bg-violet-500',
+  selected_not_offered: 'bg-fuchsia-500', offered: 'bg-green-500', joined: 'bg-emerald-500', hold: 'bg-amber-500', rejected: 'bg-red-500',
 }
 
 interface KanbanCard {
@@ -133,9 +140,17 @@ export function KanbanBoard({ requirementId }: KanbanBoardProps) {
     stopAutoScroll()
     if (!dragging || dragging.status === stageId) return
 
+    let outcomeReason: string | null = null
+    if (stageId === 'selected_not_offered') {
+      outcomeReason = window.prompt('Why was this selected candidate not offered? (Required)')?.trim() ?? ''
+      if (!outcomeReason) { toast({ title: 'Reason is required', description: 'Selected – Not Offered must include a reason.', variant: 'destructive' }); setDragging(null); return }
+    } else if (stageId === 'hold') {
+      outcomeReason = window.prompt('Hold reason (optional):')?.trim() || null
+    }
+
     setCards(prev => prev.map(c => c.id === dragging.id ? { ...c, status: stageId } : c))
 
-    const { error } = await supabase.from('submissions').update({ status: stageId }).eq('id', dragging.id)
+    const { error } = await supabase.from('submissions').update({ status: stageId, outcome_reason: outcomeReason }).eq('id', dragging.id)
     if (error) {
       toast({ title: 'Failed to update status', description: error.message, variant: 'destructive' })
       fetchSubmissions()

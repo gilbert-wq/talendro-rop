@@ -4,11 +4,12 @@
 
 export type UserRole = 'admin' | 'recruiter' | 'leadership'
 export type UserStatus = 'pending' | 'approved' | 'rejected' | 'inactive'
-export type RequirementStatus = 'open' | 'hold' | 'closed' | 'filled'
+export type RequirementStatus = 'open' | 'ongoing' | 'hold' | 'closed' | 'filled' | 'position_closed'
 export type RequirementPriority = 'low' | 'medium' | 'high' | 'urgent'
 export type SubmissionStatus =
-  | 'sourced' | 'submitted' | 'shortlisted' | 'interview_scheduled'
-  | 'l1_cleared' | 'l2_cleared' | 'final_round' | 'offered' | 'joined' | 'rejected'
+  | 'sourced' | 'screened' | 'submitted' | 'shortlisted' | 'interview_scheduled'
+  | 'l1' | 'l2' | 'hr' | 'final' | 'l1_cleared' | 'l2_cleared' | 'final_round'
+  | 'selected_not_offered' | 'offered' | 'joined' | 'hold' | 'rejected'
 export type InterviewResult = 'pending' | 'cleared' | 'rejected' | 'on_hold' | 'no_show'
 export type OfferStatus = 'offered' | 'accepted' | 'declined' | 'joined' | 'no_show' | 'deferred'
 export type ClientStatus = 'active' | 'inactive'
@@ -29,6 +30,7 @@ export interface Profile {
   phone: string | null
   avatar_url: string | null
   employee_id: string | null
+  band?: string | null
   alternate_phone: string | null
   date_of_joining: string | null
   department: string | null
@@ -81,6 +83,7 @@ export interface RecruiterProfileSummary {
   id: string
   full_name: string
   employee_id: string | null
+  band?: string | null
   email: string
   phone: string | null
   alternate_phone: string | null
@@ -128,6 +131,7 @@ export interface AttendanceRecord {
   user_id: string
   full_name: string
   employee_id: string | null
+  band?: string | null
   role: UserRole
   department: string | null
   attendance_date: string

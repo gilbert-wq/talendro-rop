@@ -16,6 +16,8 @@ interface Stats {
   submittedCandidates: number
   offersPending: number
   joiningsPending: number
+  successfulPlacements: number
+  retentionFollowupsDue: number
 }
 
 interface DeadlineRow {
@@ -37,7 +39,7 @@ export function RecruiterDashboardPage() {
   const { user, profile } = useAuth()
   const [stats, setStats] = useState<Stats>({
     assignedRequirements: 0, todaysInterviews: 0, pendingFollowUps: 0,
-    submittedCandidates: 0, offersPending: 0, joiningsPending: 0,
+    submittedCandidates: 0, offersPending: 0, joiningsPending: 0, successfulPlacements: 0, retentionFollowupsDue: 0,
   })
   const [deadlines, setDeadlines] = useState<DeadlineRow[]>([])
   const [myKpi, setMyKpi] = useState<RecruiterKPI | null>(null)
@@ -58,23 +60,27 @@ export function RecruiterDashboardPage() {
 
       const [
         assignedReqs, todaysInterviews, openSubs, submittedCount,
-        offersPending, joiningsPending, upcomingDeadlines, kpis,
+        offersPending, joiningsPending, successfulPlacements, retentionDue, upcomingDeadlines, kpis,
       ] = await Promise.all([
         supabase.from('requirements').select('id', { count: 'exact', head: true })
-          .eq('assigned_to', user.id).eq('status', 'open'),
+          .or(`assigned_to.eq.${user.id},common_pool.eq.true`).eq('status', 'ongoing'),
         supabase.from('interviews').select('id', { count: 'exact', head: true })
           .eq('created_by', user.id).eq('interview_date', today),
         supabase.from('submissions').select('id', { count: 'exact', head: true })
           .eq('submitted_by', user.id)
-          .in('status', ['sourced', 'submitted', 'shortlisted', 'interview_scheduled']),
+          .in('status', ['sourced', 'screened', 'submitted', 'shortlisted', 'interview_scheduled', 'l1', 'l2', 'hr', 'final', 'hold']),
         supabase.from('submissions').select('id', { count: 'exact', head: true })
           .eq('submitted_by', user.id),
         supabase.from('offers').select('id', { count: 'exact', head: true })
-          .eq('created_by', user.id).eq('status', 'offered'),
+          .eq('follow_up_owner', user.id).in('status', ['offered','accepted','deferred']),
         supabase.from('offers').select('id', { count: 'exact', head: true })
-          .eq('created_by', user.id).eq('status', 'accepted'),
+          .eq('follow_up_owner', user.id).eq('status', 'accepted'),
+        supabase.from('offers').select('id', { count: 'exact', head: true })
+          .eq('follow_up_owner', user.id).eq('status', 'joined'),
+        (supabase as any).from('placement_followups').select('id', { count: 'exact', head: true })
+          .eq('recruiter_id', user.id).is('completed_at', null).lte('due_date', today),
         supabase.from('requirements').select('id, fg_id, requirement_title, deadline_date')
-          .eq('assigned_to', user.id).eq('status', 'open')
+          .or(`assigned_to.eq.${user.id},common_pool.eq.true`).eq('status', 'ongoing')
           .not('deadline_date', 'is', null)
           .order('deadline_date', { ascending: true })
           .limit(5),
@@ -88,6 +94,8 @@ export function RecruiterDashboardPage() {
         submittedCandidates: submittedCount.count ?? 0,
         offersPending: offersPending.count ?? 0,
         joiningsPending: joiningsPending.count ?? 0,
+        successfulPlacements: successfulPlacements.count ?? 0,
+        retentionFollowupsDue: retentionDue.count ?? 0,
       })
       setDeadlines(upcomingDeadlines.data ?? [])
       setMyKpi(kpis.find(k => k.user_id === user.id) ?? null)
@@ -103,6 +111,8 @@ export function RecruiterDashboardPage() {
     { label: 'Submitted Candidates', value: stats.submittedCandidates, icon: Send, color: 'text-indigo-600', bg: 'bg-indigo-50 dark:bg-indigo-950' },
     { label: 'Offers Pending', value: stats.offersPending, icon: Gift, color: 'text-green-600', bg: 'bg-green-50 dark:bg-green-950' },
     { label: 'Joinings Pending', value: stats.joiningsPending, icon: UserCheck, color: 'text-rose-600', bg: 'bg-rose-50 dark:bg-rose-950' },
+    { label: 'Successful Placements', value: stats.successfulPlacements, icon: TrendingUp, color: 'text-emerald-600', bg: 'bg-emerald-50 dark:bg-emerald-950' },
+    { label: 'Retention Follow-ups Due', value: stats.retentionFollowupsDue, icon: Clock, color: 'text-orange-600', bg: 'bg-orange-50 dark:bg-orange-950' },
   ]
 
   const daysUntil = (d: string) => Math.ceil((new Date(d).getTime() - new Date().setHours(0, 0, 0, 0)) / 86400000)

@@ -17,7 +17,6 @@ import { DashboardPage } from './components/dashboard/DashboardPage'
 import { RecruiterDashboardPage } from './components/dashboard/RecruiterDashboardPage'
 import { ClientsPage } from './components/clients/ClientsPage'
 import { CandidateBankPage } from './components/candidates/CandidateBankPage'
-import { VendorsPage } from './components/vendors/VendorsPage'
 import { RequirementsPage } from './components/requirements/RequirementsPage'
 import { MyProfilePage } from './components/profile/MyProfilePage'
 import { RecruitersOverviewPage } from './components/users/RecruitersOverviewPage'
@@ -31,6 +30,7 @@ import { UsersPage } from './components/activity/UsersPage'
 import { TeamsPage } from './components/activity/TeamsPage'
 import { TargetsPage } from './components/activity/TargetsPage'
 import { SettingsPage } from './components/activity/SettingsPage'
+import { FinancePage } from './components/finance/FinancePage'
 import { NotFoundPage, ForbiddenPage } from './components/ui/error-pages'
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -109,13 +109,13 @@ function AppRoutes() {
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="dashboard" element={<ErrorBoundary><RoleDashboard /></ErrorBoundary>} />
         <Route path="candidate-bank" element={<ErrorBoundary><CandidateBankPage /></ErrorBoundary>} />
-        <Route path="vendors" element={<RequireLeadership><ErrorBoundary><VendorsPage /></ErrorBoundary></RequireLeadership>} />
         <Route path="clients" element={<RequireLeadership><ErrorBoundary><ClientsPage /></ErrorBoundary></RequireLeadership>} />
         <Route path="requirements" element={<ErrorBoundary><RequirementsPage /></ErrorBoundary>} />
         <Route path="profile" element={<ErrorBoundary><MyProfilePage /></ErrorBoundary>} />
         <Route path="recruiters" element={<RequireLeadership><ErrorBoundary><RecruitersOverviewPage /></ErrorBoundary></RequireLeadership>} />
         <Route path="submissions" element={<ErrorBoundary><SubmissionsPage /></ErrorBoundary>} />
         <Route path="offers" element={<ErrorBoundary><OffersPage /></ErrorBoundary>} />
+        <Route path="finance" element={<RequireLeadership><ErrorBoundary><FinancePage /></ErrorBoundary></RequireLeadership>} />
         <Route path="reports" element={<ErrorBoundary><ReportsPage /></ErrorBoundary>} />
         <Route path="bulk-upload" element={<ErrorBoundary><BulkUploadPage /></ErrorBoundary>} />
         <Route path="notifications" element={<ErrorBoundary><NotificationsPage /></ErrorBoundary>} />

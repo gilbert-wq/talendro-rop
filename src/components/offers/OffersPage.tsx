@@ -79,16 +79,22 @@ export function OffersPage() {
   const [editing, setEditing] = useState<Offer | null>(null)
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
+  const [offerFollowups, setOfferFollowups] = useState<any[]>([])
+  const [placementFollowups, setPlacementFollowups] = useState<any[]>([])
 
   useEffect(() => { fetchAll() }, [])
 
   const fetchAll = async () => {
-    const [{ data: offs }, { data: subs }] = await Promise.all([
-      supabase.from('offers').select('*, candidates(candidate_name, mobile_number, email_address), requirements(fg_id, requirement_title)').order('created_at', { ascending: false }),
+    const [{ data: offs }, { data: subs }, { data: offerFollows }, { data: placementFollows }] = await Promise.all([
+      supabase.from('offers').select('*, candidates(candidate_name, mobile_number, email_address), requirements(fg_id, requirement_title), owner:profiles!offers_follow_up_owner_fkey(full_name)').order('created_at', { ascending: false }),
       supabase.from('submissions').select('id, candidate_id, requirement_id, candidates(candidate_name), requirements(fg_id, requirement_title)'),
+      (supabase as any).from('offer_followups').select('*, offers(candidates(candidate_name), requirements(fg_id,requirement_title))').order('followup_at', { ascending: false }),
+      (supabase as any).from('placement_followups').select('*, candidates(candidate_name), offers(requirements(fg_id,requirement_title))').order('due_date', { ascending: true }),
     ])
     setOffers(offs ?? [])
     setSubmissions(subs ?? [])
+    setOfferFollowups(offerFollows ?? [])
+    setPlacementFollowups(placementFollows ?? [])
   }
 
   const handleSubSelect = (subId: string) => {
@@ -125,13 +131,14 @@ export function OffersPage() {
         notes: form.notes || null,
       }
       if (editing) {
-        await supabase.from('offers').update(payload).eq('id', editing.id)
+        const { error: offerUpdateError } = await supabase.from('offers').update(payload).eq('id', editing.id)
+        if (offerUpdateError) throw offerUpdateError
         // Sync submission status so the Kanban/Submissions views stay
         // consistent with the outcome recorded here.
-        if (form.status === 'offered') await supabase.from('submissions').update({ status: 'offered' }).eq('id', form.submission_id)
-        else if (form.status === 'joined') await supabase.from('submissions').update({ status: 'joined' }).eq('id', form.submission_id)
+        if (form.status === 'offered') { const { error } = await supabase.from('submissions').update({ status: 'offered' }).eq('id', form.submission_id); if (error) throw error }
+        else if (form.status === 'joined') { const { error } = await supabase.from('submissions').update({ status: 'joined' }).eq('id', form.submission_id); if (error) throw error }
         else if (['declined', 'no_show', 'backed_out', 'absconded'].includes(form.status)) {
-          await supabase.from('submissions').update({ status: 'rejected' }).eq('id', form.submission_id)
+          const { error } = await supabase.from('submissions').update({ status: 'rejected' }).eq('id', form.submission_id); if (error) throw error
         }
         await logActivity({
           module: 'Offers', action: 'Updated offer', details: form.status, recordId: editing.id,
@@ -139,16 +146,40 @@ export function OffersPage() {
         })
         toast({ title: 'Offer updated', variant: 'success' })
       } else {
-        await supabase.from('offers').insert({ ...payload, created_by: user!.id })
-        await supabase.from('submissions').update({ status: 'offered' }).eq('id', form.submission_id)
+        const { error: offerInsertError } = await supabase.from('offers').insert({ ...payload, created_by: user!.id })
+        if (offerInsertError) throw offerInsertError
+        const { error: submissionUpdateError } = await supabase.from('submissions').update({ status: 'offered' }).eq('id', form.submission_id)
+        if (submissionUpdateError) throw submissionUpdateError
         await logActivity({ module: 'Offers', action: 'Created offer', details: formatCTC(Number(form.offered_ctc)), activityType: 'offer_released' })
         toast({ title: 'Offer created', variant: 'success' })
       }
       setOpen(false)
       fetchAll()
+    } catch (error) {
+      toast({ title: 'Could not save offer', description: error instanceof Error ? error.message : 'Offer update failed', variant: 'destructive' })
     } finally {
       setSaving(false)
     }
+  }
+
+  const addOfferFollowup = async (offerId: string) => {
+    const remarks = window.prompt('Enter candidate follow-up remarks:')?.trim()
+    if (!remarks) return
+    const nextDate = window.prompt('Next follow-up date (YYYY-MM-DD), optional:')?.trim() || null
+    const offer = offers.find(o => o.id === offerId)
+    if (!offer) return
+    const { error } = await (supabase as any).from('offer_followups').insert({ offer_id: offerId, recruiter_id: user!.id, remarks, next_followup_at: nextDate ? `${nextDate}T09:00:00` : null, created_by: user!.id })
+    if (error) { toast({ title: 'Could not save follow-up', description: error.message, variant: 'destructive' }); return }
+    toast({ title: 'Follow-up recorded', variant: 'success' }); fetchAll()
+  }
+
+  const updatePlacementFollowup = async (item: any) => {
+    const remarks = window.prompt(`Day ${item.milestone_day} follow-up remarks:`)?.trim()
+    if (!remarks) return
+    const status = window.prompt('Employee status: working / resigned / terminated / unknown', item.employee_status || 'working')?.trim() || item.employee_status
+    const { error } = await (supabase as any).from('placement_followups').update({ completed_at: new Date().toISOString(), recruiter_remarks: remarks, employee_status: status }).eq('id', item.id)
+    if (error) { toast({ title: 'Could not update retention follow-up', description: error.message, variant: 'destructive' }); return }
+    toast({ title: 'Post-joining follow-up updated', variant: 'success' }); fetchAll()
   }
 
   const offerColumns: ColumnDef<Offer>[] = [
@@ -245,6 +276,17 @@ export function OffersPage() {
           </div>
         </div>
       )}
+
+      {joinings.length > 0 && <section className="space-y-3"><div><h2 className="font-semibold">Successful Placements 🎉</h2><p className="text-xs text-muted-foreground">Confirmed joinings credited to the responsible recruiter. Placement count is recorded once per joined offer.</p></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{joinings.map(o=><div key={o.id} className="rounded-xl border border-emerald-200 bg-emerald-50/50 dark:bg-emerald-950/10 dark:border-emerald-900 p-4"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">🎉 Congratulations!</span><span className="rounded-full bg-emerald-600/10 text-emerald-700 px-2 py-1 text-[10px] font-semibold">Successfully Placed</span></div><p className="mt-2 font-semibold">{o.candidates?.candidate_name}</p><p className="text-xs text-muted-foreground">{o.requirements?.requirement_title} · {o.requirements?.fg_id}</p><p className="mt-2 text-xs text-muted-foreground">Recruiter: {(o as any).owner?.full_name || 'Original submission owner'}</p><p className="text-xs text-muted-foreground">Joined: {formatDate(o.joined_date)}</p></div>)}</div></section>}
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <div className="rounded-xl border bg-card overflow-hidden"><div className="p-4 border-b"><h2 className="font-semibold">Offer follow-ups</h2><p className="text-xs text-muted-foreground">Recruiter follow-up until candidate joins or offer is closed</p></div>
+          {offers.filter(o => ['offered','accepted','deferred'].includes(o.status)).length===0 ? <p className="p-4 text-sm text-muted-foreground">No pending offer follow-ups.</p> : <div className="divide-y">{offers.filter(o => ['offered','accepted','deferred'].includes(o.status)).map(o=><div key={o.id} className="p-3 flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-sm font-medium truncate">{o.candidates?.candidate_name}</p><p className="text-xs text-muted-foreground">{o.requirements?.fg_id} · {o.status} · Next DOJ: {formatDate(o.joining_date)}</p><p className="text-[11px] text-muted-foreground">{offerFollowups.filter(f=>f.offer_id===o.id).length} follow-up entries</p></div><Button size="sm" variant="outline" onClick={()=>addOfferFollowup(o.id)}>Add follow-up</Button></div>)}</div>}
+        </div>
+        <div className="rounded-xl border bg-card overflow-hidden"><div className="p-4 border-b"><h2 className="font-semibold">90-day post-joining retention</h2><p className="text-xs text-muted-foreground">Day 1, 30, 60 and 90 follow-ups assigned to the recruiter</p></div>
+          {placementFollowups.length===0 ? <p className="p-4 text-sm text-muted-foreground">No joined candidates with follow-up milestones yet.</p> : <div className="divide-y max-h-[420px] overflow-y-auto">{placementFollowups.map(f=><div key={f.id} className="p-3 flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-sm font-medium truncate">{f.candidates?.candidate_name || 'Candidate'} · Day {f.milestone_day}</p><p className="text-xs text-muted-foreground">Due {formatDate(f.due_date)} · {f.employee_status}{f.completed_at ? ' · Completed' : ' · Pending'}</p>{f.recruiter_remarks&&<p className="text-xs text-muted-foreground truncate">{f.recruiter_remarks}</p>}</div>{!f.completed_at&&<Button size="sm" variant="outline" onClick={()=>updatePlacementFollowup(f)}>Update</Button>}</div>)}</div>}
+        </div>
+      </div>
 
       <Tabs defaultValue="all">
         <TabsList>

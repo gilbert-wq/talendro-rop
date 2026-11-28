@@ -1,0 +1,66 @@
+TALENDRO ROP — FULL WORKFLOW UPDATE
+
+IMPORTANT: This is an audited development package, NOT production-certified.
+
+PACKAGE CONTENTS
+- React/Vite frontend source with workflow updates.
+- supabase/migrations/011_full_recruitment_and_business_workflow.sql
+- supabase/functions/admin-create-user/index.ts
+- Talendro_ROP_Migration_011.sql (standalone copy)
+- AUDIT_AND_RELEASE_NOTES_2026-11-27.md
+
+BEFORE APPLYING
+1. Take a full database backup.
+2. Preserve your currently deployed source ZIP / Git commit.
+3. Create a staging Supabase project cloned from production.
+4. Confirm migrations 001–010 have already been applied in the staging project.
+5. Verify which existing Admin account should be the protected Primary Admin. Migration 011 marks the earliest existing Admin if no primary Admin is already marked.
+
+STAGING DATABASE
+Run only `supabase/migrations/011_full_recruitment_and_business_workflow.sql` after migrations 001–010. Do not run the standalone duplicate copy as well.
+
+STAGING EDGE FUNCTION
+Deploy:
+  supabase functions deploy admin-create-user
+
+Set the function secret:
+  supabase secrets set SITE_URL=https://YOUR-STAGING-APP-DOMAIN
+
+Supabase supplies SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY to the Edge Function runtime. Never place the service-role key in frontend environment variables or source code.
+
+FRONTEND ENVIRONMENT
+Keep existing:
+  VITE_SUPABASE_URL
+  VITE_SUPABASE_ANON_KEY
+
+BUILD / DEPLOY
+From the project root:
+  npm ci
+  npm run build
+  npm run lint
+
+Deploy the frontend only after build/lint pass and staging tests pass.
+
+REQUIRED STAGING TESTS
+- Admin, Leadership and at least two Recruiter accounts.
+- Admin-created invite; activation email; first password set; role and band assignment.
+- Manual Employee ID for an existing employee; automatic TAL-R-00001-style ID for a new Recruiter.
+- Verify primary Admin cannot be demoted, deactivated or deleted.
+- New client starts inactive; assigning a JD or enabling common-pool sourcing activates it.
+- Open requirement becomes Ongoing after assignment/common-pool release.
+- Recruiters can see assigned/common-pool requirements only; cannot read financial tables via direct API.
+- Candidate added directly to Candidate Bank appears as a card; candidate added to a JD appears in Candidate Bank and is marked Engaged with owner name/role.
+- Candidate status moves through Sourced, Screened, Submitted, Shortlisted, L1, L2, HR, Final, Selected–Not Offered, Offered, Joined, Hold and Rejected.
+- Selected–Not Offered requires a reason; reason is visible in Candidate Bank.
+- For a JD with two openings, only two live offers can exist at once; next offer attempt is blocked.
+- When offer capacity is reached, requirement becomes Position Closed; final-stage candidates become Selected–Not Offered with reason; remaining pipeline candidates move to Hold.
+- Declined/backed-out/no-show offer releases an offer slot and reopens the requirement.
+- Joined offer creates Day 1/30/60/90 recruiter follow-up milestones.
+- Successful Placement card and recruiter credit appear only after Joined.
+- Finance totals, JD profitability, budgets, invoice/collection/cost records and exports.
+- Verify no Vendor Management route or menu is restored.
+
+SECURITY / ACCOUNTING NOTES
+- Passwords are not distributed in plaintext. The admin invitation flow sends an activation email; the employee sets their own password.
+- Finance figures are operational estimates based on recorded transactions, not statutory accounting outputs.
+- PAN remains a known legacy data-protection gap; do not use real PAN data in production until field-level protection/encryption is implemented.

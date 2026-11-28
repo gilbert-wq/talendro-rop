@@ -23,7 +23,7 @@ export interface Interview {
   created_at: string
 }
 
-export const ROUNDS = ['L1', 'L2', 'L3', 'HR', 'Technical', 'Manager', 'Final']
+export const ROUNDS = ['L1', 'L2', 'HR', 'Final']
 export const RESULTS = [
   { value: 'pending', label: 'Pending' },
   { value: 'cleared', label: 'Cleared' },
@@ -85,7 +85,8 @@ export function InterviewFormDialog({ open, onOpenChange, submissionId, candidat
       if (editing) {
         await supabase.from('interviews').update(payload).eq('id', editing.id)
         if (form.result === 'cleared') {
-          await supabase.from('submissions').update({ status: form.interview_round === 'L1' ? 'l1_cleared' : form.interview_round === 'L2' ? 'l2_cleared' : 'final_round' }).eq('id', submissionId)
+          const nextStage = form.interview_round === 'L1' ? 'l2' : form.interview_round === 'L2' ? 'hr' : form.interview_round === 'HR' ? 'final' : 'final'
+          await supabase.from('submissions').update({ status: nextStage }).eq('id', submissionId)
         } else if (form.result === 'rejected') {
           await supabase.from('submissions').update({ status: 'rejected' }).eq('id', submissionId)
         }
@@ -93,7 +94,7 @@ export function InterviewFormDialog({ open, onOpenChange, submissionId, candidat
         toast({ title: 'Interview updated', variant: 'success' })
       } else {
         await supabase.from('interviews').insert({ ...payload, created_by: user!.id })
-        await supabase.from('submissions').update({ status: 'interview_scheduled' }).eq('id', submissionId)
+        await supabase.from('submissions').update({ status: form.interview_round === 'L1' ? 'l1' : form.interview_round === 'L2' ? 'l2' : form.interview_round === 'HR' ? 'hr' : 'final' }).eq('id', submissionId)
         await logActivity({ module: 'Interviews', action: 'Scheduled interview', details: form.interview_round })
         toast({ title: 'Interview scheduled', variant: 'success' })
       }

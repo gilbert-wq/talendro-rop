@@ -27,7 +27,7 @@ interface Client {
 
 const emptyForm = {
   client_name: '', contact_person: '', email: '', phone: '',
-  industry: '', status: 'active' as 'active' | 'inactive', notes: '',
+  industry: '', status: 'inactive' as 'active' | 'inactive', notes: '',
 }
 
 export function ClientsPage() {

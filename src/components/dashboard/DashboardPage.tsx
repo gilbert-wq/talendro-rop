@@ -43,8 +43,8 @@ export function DashboardPage() {
     try {
       const [reqs, openReqs, closedReqs, candidates, submissions, interviews, offers, joinings, recruiters, clients] = await Promise.all([
         supabase.from('requirements').select('id', { count: 'exact', head: true }),
-        supabase.from('requirements').select('id', { count: 'exact', head: true }).eq('status', 'open'),
-        supabase.from('requirements').select('id', { count: 'exact', head: true }).eq('status', 'closed'),
+        supabase.from('requirements').select('id', { count: 'exact', head: true }).eq('status', 'ongoing'),
+        supabase.from('requirements').select('id', { count: 'exact', head: true }).eq('status', 'position_closed'),
         supabase.from('candidates').select('id', { count: 'exact', head: true }),
         supabase.from('submissions').select('status, created_at').order('created_at', { ascending: true }).limit(10000),
         supabase.from('interviews').select('id', { count: 'exact', head: true }),
@@ -103,14 +103,14 @@ export function DashboardPage() {
 
   const adminCards = [
     { label: 'Total Requirements', value: stats.requirements, icon: FileText, color: 'text-blue-600', bg: 'bg-blue-50 dark:bg-blue-950' },
-    { label: 'Open Requirements', value: stats.openRequirements, icon: FileText, color: 'text-emerald-600', bg: 'bg-emerald-50 dark:bg-emerald-950' },
-    { label: 'Closed Requirements', value: stats.closedRequirements, icon: FileText, color: 'text-slate-600', bg: 'bg-slate-50 dark:bg-slate-950' },
+    { label: 'Ongoing Requirements', value: stats.openRequirements, icon: FileText, color: 'text-emerald-600', bg: 'bg-emerald-50 dark:bg-emerald-950' },
+    { label: 'Positions Closed', value: stats.closedRequirements, icon: FileText, color: 'text-slate-600', bg: 'bg-slate-50 dark:bg-slate-950' },
     { label: 'Total Recruiters', value: stats.recruiters, icon: Users, color: 'text-violet-600', bg: 'bg-violet-50 dark:bg-violet-950' },
     { label: 'Total Candidates', value: stats.candidates, icon: UserCheck, color: 'text-teal-600', bg: 'bg-teal-50 dark:bg-teal-950' },
     { label: 'Total Submissions', value: stats.submissions, icon: Send, color: 'text-indigo-600', bg: 'bg-indigo-50 dark:bg-indigo-950' },
     { label: 'Total Interviews', value: stats.interviews, icon: Calendar, color: 'text-amber-600', bg: 'bg-amber-50 dark:bg-amber-950' },
     { label: 'Total Offers', value: stats.offers, icon: Gift, color: 'text-green-600', bg: 'bg-green-50 dark:bg-green-950' },
-    { label: 'Total Joinings', value: stats.joinings, icon: TrendingUp, color: 'text-rose-600', bg: 'bg-rose-50 dark:bg-rose-950' },
+    { label: 'Successful Placements', value: stats.joinings, icon: TrendingUp, color: 'text-rose-600', bg: 'bg-rose-50 dark:bg-rose-950' },
   ]
 
   // Leadership gets a slightly leaner card set than admin (no recruiter
@@ -123,7 +123,7 @@ export function DashboardPage() {
     { label: 'Submissions', value: stats.submissions, icon: Send, color: 'text-indigo-600', bg: 'bg-indigo-50 dark:bg-indigo-950' },
     { label: 'Interviews', value: stats.interviews, icon: Calendar, color: 'text-amber-600', bg: 'bg-amber-50 dark:bg-amber-950' },
     { label: 'Offers', value: stats.offers, icon: Gift, color: 'text-green-600', bg: 'bg-green-50 dark:bg-green-950' },
-    { label: 'Joinings', value: stats.joinings, icon: TrendingUp, color: 'text-rose-600', bg: 'bg-rose-50 dark:bg-rose-950' },
+    { label: 'Positions Fulfilled', value: stats.joinings, icon: TrendingUp, color: 'text-rose-600', bg: 'bg-rose-50 dark:bg-rose-950' },
   ]
 
   const cards = isAdmin ? adminCards : leadershipCards

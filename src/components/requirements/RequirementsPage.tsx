@@ -34,6 +34,7 @@ interface Requirement {
   notes: string | null
   deadline_date: string | null
   assigned_to: string | null
+  common_pool?: boolean
   created_at: string
   clients?: { client_name: string } | null
   assignee?: { full_name: string } | null
@@ -44,7 +45,7 @@ const emptyForm = {
   mandatory_skills: '', secondary_skills: '',
   experience_min: '', experience_max: '',
   location: '', openings: '1', priority: 'medium', status: 'open', notes: '',
-  deadline_date: '', assigned_to: '',
+  deadline_date: '', assigned_to: '', common_pool: false,
 }
 
 export function RequirementsPage() {
@@ -112,7 +113,7 @@ export function RequirementsPage() {
       experience_max: r.experience_max?.toString() ?? '',
       location: r.location ?? '', openings: r.openings.toString(),
       priority: r.priority, status: r.status, notes: r.notes ?? '',
-      deadline_date: r.deadline_date ?? '', assigned_to: r.assigned_to ?? '',
+      deadline_date: r.deadline_date ?? '', assigned_to: r.assigned_to ?? '', common_pool: Boolean(r.common_pool),
     })
     setJdFile(null)
     setOpen(true)
@@ -151,6 +152,7 @@ export function RequirementsPage() {
         jd_url,
         deadline_date: form.deadline_date || null,
         assigned_to: form.assigned_to || null,
+        common_pool: Boolean(form.common_pool),
       }
 
       if (editing) {
@@ -348,7 +350,9 @@ export function RequirementsPage() {
             <SelectContent>
               <SelectItem value="all">All Status</SelectItem>
               <SelectItem value="open">Open</SelectItem>
+              <SelectItem value="ongoing">Ongoing</SelectItem>
               <SelectItem value="hold">Hold</SelectItem>
+              <SelectItem value="position_closed">Position Closed</SelectItem>
               <SelectItem value="closed">Closed</SelectItem>
               <SelectItem value="filled">Filled</SelectItem>
             </SelectContent>
@@ -399,9 +403,13 @@ export function RequirementsPage() {
                 <Label>Deadline Date</Label>
                 <Input type="date" value={form.deadline_date} onChange={e => setForm(f => ({ ...f, deadline_date: e.target.value }))} />
               </div>
+              <div className="col-span-2 flex items-center gap-2 rounded-lg border p-3">
+                <input id="common-pool" type="checkbox" checked={Boolean(form.common_pool)} onChange={e => setForm(f => ({ ...f, common_pool: e.target.checked, assigned_to: e.target.checked ? '' : f.assigned_to }))} />
+                <label htmlFor="common-pool" className="text-sm">Common / Open requirement – visible to all Recruiters</label>
+              </div>
               <div className="space-y-1.5">
                 <Label>Assign To Recruiter</Label>
-                <Select value={form.assigned_to || 'unassigned'} onValueChange={v => setForm(f => ({ ...f, assigned_to: v === 'unassigned' ? '' : v }))}>
+                <Select disabled={Boolean(form.common_pool)} value={form.assigned_to || 'unassigned'} onValueChange={v => setForm(f => ({ ...f, assigned_to: v === 'unassigned' ? '' : v }))}>
                   <SelectTrigger><SelectValue placeholder="Unassigned" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="unassigned">Unassigned</SelectItem>
@@ -470,7 +478,9 @@ export function RequirementsPage() {
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="open">Open</SelectItem>
+                  <SelectItem value="ongoing">Ongoing</SelectItem>
                   <SelectItem value="hold">Hold</SelectItem>
+                  <SelectItem value="position_closed">Position Closed</SelectItem>
                   <SelectItem value="closed">Closed</SelectItem>
                   <SelectItem value="filled">Filled</SelectItem>
                 </SelectContent>
